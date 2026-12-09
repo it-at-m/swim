@@ -17,12 +17,14 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class RequestResolverHelper {
     private final SwimDmsProperties swimDmsProperties;
     private final PatternHelper patternHelper;
@@ -155,8 +157,12 @@ public class RequestResolverHelper {
     }
 
     private LoadedFile findLeading(final List<LoadedFile> files) {
-        return files.stream().min(Comparator.comparing(
+        final LoadedFile leadingFile = files.stream().min(Comparator.comparing(
                 lf -> lf.metadata() != null ? lf.metadata().indexFields().get(swimDmsProperties.getMetadataFilePriorityKey()) : null,
                 Comparator.nullsLast(Comparator.naturalOrder()))).orElseThrow(() -> new IllegalStateException("No leading file found"));
+        if (!leadingFile.fileReference().equals(files.getFirst().fileReference())) {
+            log.info("Custom leading file: {}", leadingFile.fileReference());
+        }
+        return leadingFile;
     }
 }

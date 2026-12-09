@@ -16,7 +16,6 @@ import de.muenchen.oss.swim.libs.handlercore.domain.model.Metadata;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -56,15 +55,10 @@ public class DmsHelper {
                 throw new DmsException(message);
             }
         }
-        // resolve ContentObjects parameters
-        final List<DmsContentObjectRequest> contentObjects = new ArrayList<>();
-        for (final LoadedFile lf : files) {
-            contentObjects.add(requestResolverHelper.resolveContentObjectParameters(lf.fileReference(), useCase, lf.metadata(), lf.content()));
-        }
         // resolve Incoming parameters (use first ContentObject)
-        final DmsIncomingRequest incomingRequest = requestResolverHelper.resolveIncomingParameters(file, useCase, metadata, contentObjects.getFirst());
+        final DmsIncomingRequest incomingRequest = requestResolverHelper.resolveIncomingParameters(files, useCase);
         // find or create Incoming and create ContentObject
-        createOrReuseIncomingWithContentObject(useCase.getIncoming().isReuseIncoming(), dmsTarget, incomingRequest, contentObjects);
+        createOrReuseIncomingWithContentObject(useCase.getIncoming().isReuseIncoming(), dmsTarget, incomingRequest);
     }
 
     /**
@@ -81,8 +75,7 @@ public class DmsHelper {
         }
         final LoadedFile loadedFile = files.getFirst();
         // resolve request context
-        final DmsContentObjectRequest contentObjectRequest = requestResolverHelper.resolveContentObjectParameters(
-                loadedFile.fileReference(), useCase, loadedFile.metadata(), loadedFile.content());
+        final DmsContentObjectRequest contentObjectRequest = requestResolverHelper.resolveContentObjectParameters(loadedFile, useCase);
         // create ContentObject
         this.dmsOutPort.createInboxContentObject(dmsTarget, contentObjectRequest);
     }
@@ -95,18 +88,10 @@ public class DmsHelper {
      * @param files The file to process.
      */
     public void processInboxIncoming(final UseCase useCase, final DmsTarget dmsTarget, final List<LoadedFile> files) throws MetadataException {
-        // use first file for resolution
-        final FileReference file = files.getFirst().fileReference();
-        final Metadata metadata = files.getFirst().metadata();
-        // resolve ContentObjects parameters
-        final List<DmsContentObjectRequest> contentObjects = new ArrayList<>();
-        for (final LoadedFile lf : files) {
-            contentObjects.add(requestResolverHelper.resolveContentObjectParameters(lf.fileReference(), useCase, lf.metadata(), lf.content()));
-        }
-        // resolve Incoming parameters (use first ContentObject)
-        final DmsIncomingRequest incomingRequest = requestResolverHelper.resolveIncomingParameters(file, useCase, metadata, contentObjects.getFirst());
+        // resolve Incoming parameters
+        final DmsIncomingRequest incomingRequest = requestResolverHelper.resolveIncomingParameters(files, useCase);
         // create Incoming
-        this.dmsOutPort.createInboxIncoming(dmsTarget, incomingRequest, contentObjects);
+        this.dmsOutPort.createInboxIncoming(dmsTarget, incomingRequest);
     }
 
     /**
@@ -136,9 +121,9 @@ public class DmsHelper {
         final DmsTarget procedureDmsTarget = new DmsTarget(procedureCoo, dmsTarget);
         // create ContentObject and Incoming (if not exist else reuse)
         final String incomingName = currentDate.format(SHADOW_INCOMING_NAME_PATTERN);
-        final DmsIncomingRequest incomingRequest = new DmsIncomingRequest(incomingName, null, null);
         final DmsContentObjectRequest contentObjectRequest = new DmsContentObjectRequest(file.fileReference().getFileName(), null, file.content());
-        this.createOrReuseIncomingWithContentObject(true, procedureDmsTarget, incomingRequest, List.of(contentObjectRequest));
+        final DmsIncomingRequest incomingRequest = new DmsIncomingRequest(incomingName, null, null, List.of(contentObjectRequest));
+        this.createOrReuseIncomingWithContentObject(true, procedureDmsTarget, incomingRequest);
     }
 
     /**
@@ -148,22 +133,20 @@ public class DmsHelper {
      * @param reuseIncoming Wether to reuse Incomings.
      * @param dmsTarget The resolved dms target.
      * @param incomingRequest The parameters for the Incoming.
-     * @param contentObjects The parameters for the ContentObjects.
      */
     private void createOrReuseIncomingWithContentObject(final boolean reuseIncoming, final DmsTarget dmsTarget,
-            final DmsIncomingRequest incomingRequest,
-            final List<DmsContentObjectRequest> contentObjects) {
+            final DmsIncomingRequest incomingRequest) {
         // check if incoming already exists (if enabled)
         if (reuseIncoming) {
             final Optional<String> incomingCoo = this.dmsOutPort.getIncomingCooByNamePrefix(dmsTarget, incomingRequest.name());
             if (incomingCoo.isPresent()) {
                 // add ContentObjects to Incoming
                 final DmsTarget incomingDmsTarget = new DmsTarget(incomingCoo.get(), dmsTarget.getUsername(), dmsTarget.getJoboe(), dmsTarget.getJobposition());
-                this.dmsOutPort.addContentObjectsToIncoming(incomingDmsTarget, contentObjects);
+                this.dmsOutPort.addContentObjectsToIncoming(incomingDmsTarget, incomingRequest.contentObjectRequests());
                 return;
             }
         }
         // create Incoming
-        dmsOutPort.createProcedureIncoming(dmsTarget, incomingRequest, contentObjects);
+        dmsOutPort.createProcedureIncoming(dmsTarget, incomingRequest);
     }
 }

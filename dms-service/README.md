@@ -54,6 +54,7 @@ swim:
   # metadata keys (default values)
   metadata-subject-prefix: "FdE_" # prefix to build subject from metadata file, see Metadata
   metadata-dms-target-key: "SWIM_DMS_Target" # key to use for resolving dms target type, see Type metadata_file
+  metadata-file-priority-key: "all_prio" # key to use for resolving file priority, used for naming Incomings
   metadata-user-inbox: # keys to use for resolving target user inbox, see Coo source metadata_file and Metadata
     coo-key: "PPK_COO"
     user-key: "PPK_Username"

@@ -96,9 +96,9 @@ public class DmsAdapter implements DmsOutPort {
     }
 
     @Override
-    public String createInboxIncoming(final DmsTarget dmsTarget, final DmsIncomingRequest incomingRequest,
-            final List<DmsContentObjectRequest> contentObjectRequests) {
+    public String createInboxIncoming(final DmsTarget dmsTarget, final DmsIncomingRequest incomingRequest) {
         log.debug("Putting Incoming {} in inbox {}", incomingRequest.name(), dmsTarget);
+        final List<DmsContentObjectRequest> contentObjectRequests = incomingRequest.contentObjectRequests();
         // create ContentObject
         final DmsContentObjectRequest firstContentObject = contentObjectRequests.getFirst();
         final String contentObjectCoo = this.createInboxContentObject(dmsTarget, firstContentObject);
@@ -122,7 +122,7 @@ public class DmsAdapter implements DmsOutPort {
             throw new DmsException("Response null while creating Incoming in Inbox");
         }
         // add additional ContentObjects to Incoming
-        if (contentObjectRequests.size() > 1) {
+        if (incomingRequest.contentObjectRequests().size() > 1) {
             final DmsTarget incomingTarget = new DmsTarget(coo, dmsTarget);
             final List<DmsContentObjectRequest> otherContentObjects = contentObjectRequests.subList(1, contentObjectRequests.size());
             try {
@@ -136,8 +136,7 @@ public class DmsAdapter implements DmsOutPort {
     }
 
     @Override
-    public String createProcedureIncoming(final DmsTarget dmsTarget, final DmsIncomingRequest incomingRequest,
-            final List<DmsContentObjectRequest> contentObjectRequests) {
+    public String createProcedureIncoming(final DmsTarget dmsTarget, final DmsIncomingRequest incomingRequest) {
         log.debug("Putting Incoming {} in Procedure {}", incomingRequest.name(), dmsTarget);
         final CreateIncomingBasisAnfrageDTO request = new CreateIncomingBasisAnfrageDTO();
         request.referrednumber(dmsTarget.getCoo());
@@ -149,7 +148,7 @@ public class DmsAdapter implements DmsOutPort {
             request.setAccdef(dmsProperties.getOuWorkQueueAccessDefinition());
         }
         request.useou(true);
-        final List<Resource> attachments = contentObjectRequests.stream()
+        final List<Resource> attachments = incomingRequest.contentObjectRequests().stream()
                 .map(i -> new NamedInputStreamResource(i.name(), i.inputStream())).collect(Collectors.toList());
         final CreateIncomingAntwortDTO response = errorHandler.handleError(() -> incomingsApi.createIncoming(
                 dmsTarget.getUsername(),

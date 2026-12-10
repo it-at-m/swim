@@ -40,6 +40,8 @@ class RequestResolverHelperTest {
     private static final String FIRST_FILE_PDF = "first-file.pdf";
     private static final String SECOND_FILE_PDF = "second-file.pdf";
     private static final String LEADING_FILE_PDF = "leading-file.pdf";
+    private static final String METADATA_FILE_PRIORITY_KEY = "all_prio";
+    private static final String INCOMING_NAME_PATTERN = "s/^(.+)-file$/${1}/";
 
     @Autowired
     private RequestResolverHelper requestResolverHelper;
@@ -216,16 +218,16 @@ class RequestResolverHelperTest {
     void testResolveIncomingParameters_usesLowestPriorityFileAndPreservesContentObjectOrder() throws MetadataException {
         final UseCase useCase = new UseCase();
         final UseCaseIncoming incoming = new UseCaseIncoming();
-        incoming.setIncomingNamePattern("s/^(.+)-file$/${1}/");
+        incoming.setIncomingNamePattern(INCOMING_NAME_PATTERN);
         incoming.setMetadataSubject(true);
         incoming.setDocumentremarksPattern("s/^(.+)-file$/${1}/");
         useCase.setIncoming(incoming);
         final LoadedFile firstFile = new LoadedFile(
                 new FileReference(BUCKET, FIRST_FILE_PDF), DUMMY_STREAM,
-                new Metadata(null, Map.of("all_prio", "2", "FdE_Subject", "First subject")));
+                new Metadata(null, Map.of(METADATA_FILE_PRIORITY_KEY, "2", "FdE_Subject", "First subject")));
         final LoadedFile leadingFile = new LoadedFile(
                 new FileReference(BUCKET, LEADING_FILE_PDF), DUMMY_STREAM,
-                new Metadata(null, Map.of("all_prio", "1", "FdE_Subject", "Leading subject")));
+                new Metadata(null, Map.of(METADATA_FILE_PRIORITY_KEY, "1", "FdE_Subject", "Leading subject")));
 
         final DmsIncomingRequest response = requestResolverHelper.resolveIncomingParameters(List.of(firstFile, leadingFile), useCase);
 
@@ -242,7 +244,7 @@ class RequestResolverHelperTest {
     void testResolveIncomingParameters_usesFirstFileWhenPrioritiesAreMissing() throws MetadataException {
         final UseCase useCase = new UseCase();
         final UseCaseIncoming incoming = new UseCaseIncoming();
-        incoming.setIncomingNamePattern("s/^(.+)-file$/${1}/");
+        incoming.setIncomingNamePattern(INCOMING_NAME_PATTERN);
         useCase.setIncoming(incoming);
         final LoadedFile firstFile = new LoadedFile(new FileReference(BUCKET, FIRST_FILE_PDF), DUMMY_STREAM, new Metadata(null, Map.of()));
         final LoadedFile secondFile = new LoadedFile(new FileReference(BUCKET, SECOND_FILE_PDF), DUMMY_STREAM, new Metadata(null, Map.of()));
@@ -252,6 +254,38 @@ class RequestResolverHelperTest {
         assertEquals("first", response.name());
         assertEquals(List.of(FIRST_FILE_PDF, SECOND_FILE_PDF),
                 response.contentObjectRequests().stream().map(DmsContentObjectRequest::name).toList());
+    }
+
+    @Test
+    void testResolveIncomingParameters_usesNumberedPriorityWhenAnotherPriorityIsEmpty() throws MetadataException {
+        final UseCase useCase = new UseCase();
+        final UseCaseIncoming incoming = new UseCaseIncoming();
+        incoming.setIncomingNamePattern(INCOMING_NAME_PATTERN);
+        useCase.setIncoming(incoming);
+        final LoadedFile emptyPriorityFile = new LoadedFile(
+                new FileReference(BUCKET, FIRST_FILE_PDF), DUMMY_STREAM, new Metadata(null, Map.of(METADATA_FILE_PRIORITY_KEY, "")));
+        final LoadedFile numberedPriorityFile = new LoadedFile(
+                new FileReference(BUCKET, SECOND_FILE_PDF), DUMMY_STREAM, new Metadata(null, Map.of(METADATA_FILE_PRIORITY_KEY, "1")));
+
+        final DmsIncomingRequest response = requestResolverHelper.resolveIncomingParameters(List.of(emptyPriorityFile, numberedPriorityFile), useCase);
+
+        assertEquals("second", response.name());
+    }
+
+    @Test
+    void testResolveIncomingParameters_usesFirstFileWhenAllPrioritiesAreEmpty() throws MetadataException {
+        final UseCase useCase = new UseCase();
+        final UseCaseIncoming incoming = new UseCaseIncoming();
+        incoming.setIncomingNamePattern(INCOMING_NAME_PATTERN);
+        useCase.setIncoming(incoming);
+        final LoadedFile firstFile = new LoadedFile(
+                new FileReference(BUCKET, FIRST_FILE_PDF), DUMMY_STREAM, new Metadata(null, Map.of(METADATA_FILE_PRIORITY_KEY, "")));
+        final LoadedFile secondFile = new LoadedFile(
+                new FileReference(BUCKET, SECOND_FILE_PDF), DUMMY_STREAM, new Metadata(null, Map.of(METADATA_FILE_PRIORITY_KEY, "")));
+
+        final DmsIncomingRequest response = requestResolverHelper.resolveIncomingParameters(List.of(firstFile, secondFile), useCase);
+
+        assertEquals("first", response.name());
     }
 
 }

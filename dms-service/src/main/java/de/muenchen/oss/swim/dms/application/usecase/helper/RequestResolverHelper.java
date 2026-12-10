@@ -158,8 +158,15 @@ public class RequestResolverHelper {
 
     private LoadedFile findLeading(final List<LoadedFile> files) {
         final LoadedFile leadingFile = files.stream().min(Comparator.comparing(
-                lf -> lf.metadata() != null ? lf.metadata().indexFields().get(swimDmsProperties.getMetadataFilePriorityKey()) : null,
-                Comparator.nullsLast(Comparator.naturalOrder()))).orElseThrow(() -> new IllegalStateException("No leading file found"));
+                lf -> {
+                    if (lf.metadata() == null) {
+                        return null;
+                    }
+                    final String prio = lf.metadata().indexFields().get(swimDmsProperties.getMetadataFilePriorityKey());
+                    return prio != null && !prio.isBlank() ? Integer.valueOf(prio) : null;
+                },
+                Comparator.nullsLast(Comparator.naturalOrder())))
+                .orElseThrow(() -> new IllegalStateException("There should always be a leading file"));
         if (!leadingFile.fileReference().equals(files.getFirst().fileReference())) {
             log.info("Custom leading file: {}", leadingFile.fileReference());
         }

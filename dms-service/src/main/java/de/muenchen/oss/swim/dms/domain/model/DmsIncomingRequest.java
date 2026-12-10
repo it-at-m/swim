@@ -11,6 +11,8 @@ import java.util.List;
  *
  * @param name The name of the new Incoming.
  * @param subject The subject of the new Incoming.
+ * @param documentremarks The documentremarks (Hinweis) of the new Incoming.
+ * @param contentObjectRequests The ContentObjects of the new Incoming.
  */
 public record DmsIncomingRequest(
         @NotBlank String name,

@@ -163,7 +163,15 @@ public class RequestResolverHelper {
                         return null;
                     }
                     final String prio = lf.metadata().indexFields().get(swimDmsProperties.getMetadataFilePriorityKey());
-                    return prio != null && !prio.isBlank() ? Integer.valueOf(prio) : null;
+                    if (prio == null || prio.isBlank()) {
+                        return null;
+                    }
+                    try {
+                        return Integer.valueOf(prio.trim());
+                    } catch (final NumberFormatException e) {
+                        throw new IllegalStateException(
+                                String.format("Illegal value '%s' for prio IndexField '%s'", prio, swimDmsProperties.getMetadataFilePriorityKey()), e);
+                    }
                 },
                 Comparator.nullsLast(Comparator.naturalOrder())))
                 .orElseThrow(() -> new IllegalStateException("There should always be a leading file"));

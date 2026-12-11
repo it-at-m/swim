@@ -28,12 +28,10 @@ public interface DmsOutPort {
      * Create Incoming with ContentObject inside an Inbox.
      *
      * @param dmsTarget The target Inbox.
-     * @param incomingRequest The values for the new Incoming.
-     * @param contentObjectRequests The values and content of the new ContentObject.
+     * @param incomingRequest The values for the new Incoming and ContentObjects.
      * @return The coo of the new Incoming.
      */
-    String createInboxIncoming(@NotNull @Valid DmsTarget dmsTarget, @NotNull @Valid DmsIncomingRequest incomingRequest,
-            @NotEmpty List<@Valid DmsContentObjectRequest> contentObjectRequests);
+    String createInboxIncoming(@NotNull @Valid DmsTarget dmsTarget, @NotNull @Valid DmsIncomingRequest incomingRequest);
 
     /**
      * Create Incoming with ContentObjects.
@@ -42,12 +40,10 @@ public interface DmsOutPort {
      *
      * @param dmsTarget The target. If {@link DmsTarget#getCoo()} is defined: Procedure, if not: OU work
      *            queue.
-     * @param incomingRequest The values for the new Incoming.
-     * @param contentObjectRequests The files to add as ContentObjects.
+     * @param incomingRequest The values for the new Incoming and ContentObjects.
      * @return The coo of the new Incoming.
      */
-    String createProcedureIncoming(@NotNull @Valid DmsTarget dmsTarget, @NotNull @Valid DmsIncomingRequest incomingRequest,
-            @NotEmpty List<@Valid DmsContentObjectRequest> contentObjectRequests);
+    String createProcedureIncoming(@NotNull @Valid DmsTarget dmsTarget, @NotNull @Valid DmsIncomingRequest incomingRequest);
 
     /**
      * Add ContentObjects to existing Incoming.

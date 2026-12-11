@@ -52,6 +52,13 @@ public class SwimDmsProperties {
     @NotBlank
     private String metadataDmsTargetKey;
     /**
+     * Var name in metadata file to get the file priority from.
+     * Used for Incoming name resolutions, see
+     * {@link de.muenchen.oss.swim.dms.application.usecase.helper.RequestResolverHelper}.
+     */
+    @NotBlank
+    private String metadataFilePriorityKey;
+    /**
      * Prefix of metadata index fields which should be put into subject.
      * See {@link UseCaseIncoming#isMetadataSubject()}.
      */

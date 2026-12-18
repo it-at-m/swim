@@ -3,6 +3,8 @@ package de.muenchen.oss.swim.dispatcher.adapter.out.mail;
 import de.muenchen.oss.swim.dispatcher.application.port.out.NotificationOutPort;
 import de.muenchen.oss.swim.dispatcher.domain.model.ErrorDetails;
 import de.muenchen.oss.swim.dispatcher.domain.model.FileReference;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import java.io.ByteArrayInputStream;
@@ -25,6 +27,7 @@ public class MailAdapter implements NotificationOutPort {
     private final MailProperties mailProperties;
     private final JavaMailSender mailSender;
     private final MessageSource messageSource;
+    private final Tracer tracer;
 
     private static final String SUBJECT_OK = "OK";
     private static final String SUBJECT_ERROR = "ERROR";
@@ -81,7 +84,7 @@ public class MailAdapter implements NotificationOutPort {
         final String subject = this.buildSubject(true, String.format(this.getMessage("fileErrorHandlerError.subject"), filePath, useCase));
         final String body = String.format(
                 this.getMessage("fileErrorHandlerError.message"),
-                useCase, filePath, inputError.source(),
+                useCase, this.currentTraceId(), filePath, inputError.source(),
                 error.getClass(), error.getMessage(),
                 inputError.className(), inputError.message(), inputError.stacktrace());
         this.sendMail(recipients, subject, body, Map.of());
@@ -92,8 +95,13 @@ public class MailAdapter implements NotificationOutPort {
         final String subject = this.buildSubject(true, String.format(this.getMessage("fileError.subject"), filePath, useCase));
         final String body = String.format(
                 this.getMessage("fileError.message"),
-                useCase, filePath, error.source(), error.className(), error.message(), error.stacktrace());
+                useCase, this.currentTraceId(), filePath, error.source(), error.className(), error.message(), error.stacktrace());
         this.sendMail(recipients, subject, body, Map.of());
+    }
+
+    private String currentTraceId() {
+        final Span span = tracer.currentSpan();
+        return span == null ? "" : span.context().traceId();
     }
 
     /**

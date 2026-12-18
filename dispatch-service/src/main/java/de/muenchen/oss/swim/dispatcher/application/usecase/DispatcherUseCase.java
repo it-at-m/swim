@@ -21,6 +21,8 @@ import de.muenchen.oss.swim.dispatcher.domain.model.FileGroup;
 import de.muenchen.oss.swim.dispatcher.domain.model.FileReference;
 import de.muenchen.oss.swim.dispatcher.domain.model.FileWithMetadata;
 import de.muenchen.oss.swim.dispatcher.domain.model.UseCase;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +42,7 @@ public class DispatcherUseCase implements DispatcherInPort {
     private final GroupingHelper groupingHelper;
     private final DispatchActionsHelper dispatchActionsHelper;
     private final ValidationHelper validationHelper;
+    private final Tracer tracer;
 
     @Override
     public void triggerDispatching() {
@@ -101,23 +104,32 @@ public class DispatcherUseCase implements DispatcherInPort {
             final String baseFileName = entry.getKey();
             final FileGroup fileGroup = entry.getValue();
             final List<FileWithMetadata> files = fileGroup.getFiles();
-            try {
-                final boolean validGroup = this.validationHelper.validateFileGroup(useCase, baseFileName, fileGroup);
-                // skip group if not valid
-                if (!validGroup) {
-                    log.info("Skipped invalid group {} for use case {}", baseFileName, useCase.getName());
-                    continue;
-                }
-                this.processFileGroup(useCase, baseFileName, fileGroup);
-            } catch (final MetadataException | UseCaseException | RuntimeException | FileSizeException | FileChunkException e) {
-                log.warn("Error while processing {} file(s) {} for use case {}", files.size(), baseFileName, useCase.getName(), e);
-                // mark files as failed
-                for (final FileWithMetadata file : files) {
-                    fileHandlingHelper.markFileError(file.reference(), swimDispatcherProperties.getDispatchStateTagKey(), e);
-                }
-                // store exception for later notification
-                for (final FileWithMetadata file : files) {
-                    errors.put(file.reference(), e);
+            // Suspend any surrounding trace so each group starts a separate trace.
+            try (Tracer.SpanInScope ignored = tracer.withSpan(null)) {
+                final Span span = tracer.nextSpan().name("process-file-group").start();
+                try (Tracer.SpanInScope ignoredGroupScope = tracer.withSpan(span)) {
+                    try {
+                        final boolean validGroup = this.validationHelper.validateFileGroup(useCase, baseFileName, fileGroup);
+                        // skip group if not valid
+                        if (!validGroup) {
+                            log.info("Skipped invalid group {} for use case {}", baseFileName, useCase.getName());
+                            continue;
+                        }
+                        this.processFileGroup(useCase, baseFileName, fileGroup);
+                    } catch (final MetadataException | UseCaseException | RuntimeException | FileSizeException | FileChunkException e) {
+                        span.error(e);
+                        log.warn("Error while processing {} file(s) {} for use case {}", files.size(), baseFileName, useCase.getName(), e);
+                        // mark files as failed
+                        for (final FileWithMetadata file : files) {
+                            fileHandlingHelper.markFileError(file.reference(), swimDispatcherProperties.getDispatchStateTagKey(), e);
+                        }
+                        // store exception for later notification
+                        for (final FileWithMetadata file : files) {
+                            errors.put(file.reference(), e);
+                        }
+                    }
+                } finally {
+                    span.end();
                 }
             }
         }

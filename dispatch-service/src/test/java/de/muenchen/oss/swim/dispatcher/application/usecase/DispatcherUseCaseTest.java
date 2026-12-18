@@ -45,6 +45,7 @@ import de.muenchen.oss.swim.dispatcher.domain.model.FileReference;
 import de.muenchen.oss.swim.dispatcher.domain.model.FileWithMetadata;
 import de.muenchen.oss.swim.dispatcher.domain.model.PresignedFile;
 import de.muenchen.oss.swim.dispatcher.domain.model.UseCase;
+import io.micrometer.tracing.Tracer;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -60,7 +63,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(
         classes = { SwimDispatcherProperties.class, DispatcherUseCase.class, FileHandlingHelper.class, JsonMapper.class, MetadataHelper.class,
-                GroupingHelper.class, DispatchActionsHelper.class, ValidationHelper.class }
+                GroupingHelper.class, DispatchActionsHelper.class, ValidationHelper.class, DispatcherUseCaseTest.TracingConfiguration.class }
 )
 @EnableConfigurationProperties
 @ExtendWith(MockitoExtension.class)
@@ -97,6 +100,14 @@ class DispatcherUseCaseTest {
     private DispatcherUseCase dispatcherUseCase;
     @Autowired
     private SwimDispatcherProperties swimDispatcherProperties;
+
+    @TestConfiguration
+    public static class TracingConfiguration {
+        @Bean
+        public Tracer tracer() {
+            return Tracer.NOOP;
+        }
+    }
 
     @Test
     void testTriggerDispatching_Success() throws MetadataException, UseCaseException, FileChunkException, FileSizeException {

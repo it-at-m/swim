@@ -22,6 +22,7 @@ spring:
             ack-mode: record
         binder:
           auto-create-topics: false
+          enable-observation: true
           consumer-properties:
             # must be above records x max runtime per record
             max.poll.interval.ms: 1500000

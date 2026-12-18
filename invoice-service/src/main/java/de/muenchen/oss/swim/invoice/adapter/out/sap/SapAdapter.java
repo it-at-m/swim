@@ -9,7 +9,6 @@ import de.lhm.pi.erechnung.swm.SIInvoiceDocumentSYOB;
 import de.muenchen.oss.swim.invoice.application.port.out.InvoiceServiceOutPort;
 import de.muenchen.oss.swim.invoice.domain.exception.InvoiceException;
 import jakarta.activation.DataHandler;
-import jakarta.xml.soap.SOAPFault;
 import jakarta.xml.ws.WebServiceException;
 import java.io.InputStream;
 import java.util.GregorianCalendar;
@@ -20,6 +19,7 @@ import javax.xml.datatype.XMLGregorianCalendar;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.cxf.binding.soap.SoapFault;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -66,7 +66,7 @@ public class SapAdapter implements InvoiceServiceOutPort {
             final String registrationId = response.getRegistrationID();
             log.info("Created invoice with registration id {} (description: {}, type: {})", registrationId, description, type);
         } catch (final WebServiceException e) {
-            if (e.getCause() instanceof SOAPFault sf) {
+            if (e.getCause() instanceof SoapFault sf) {
                 throw new InvoiceException("Create invoice: SOAPFault: %s".formatted(sf.getDetail()), e);
             }
             throw new InvoiceException("Create invoice: SOAP request failed", e);

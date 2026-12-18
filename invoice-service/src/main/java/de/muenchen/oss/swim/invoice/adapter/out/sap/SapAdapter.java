@@ -9,7 +9,7 @@ import de.lhm.pi.erechnung.swm.SIInvoiceDocumentSYOB;
 import de.muenchen.oss.swim.invoice.application.port.out.InvoiceServiceOutPort;
 import de.muenchen.oss.swim.invoice.domain.exception.InvoiceException;
 import jakarta.activation.DataHandler;
-import jakarta.xml.ws.soap.SOAPFaultException;
+import jakarta.xml.ws.WebServiceException;
 import java.io.InputStream;
 import java.util.GregorianCalendar;
 import java.util.regex.Matcher;
@@ -19,6 +19,7 @@ import javax.xml.datatype.XMLGregorianCalendar;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.cxf.binding.soap.SoapFault;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -64,8 +65,14 @@ public class SapAdapter implements InvoiceServiceOutPort {
             }
             final String registrationId = response.getRegistrationID();
             log.info("Created invoice with registration id {} (description: {}, type: {})", registrationId, description, type);
-        } catch (final SOAPFaultException e) {
-            throw new InvoiceException("Create invoice: SOAP request failed", e);
+        } catch (final WebServiceException e) {
+            if (e.getCause() instanceof SoapFault sf) {
+                throw new InvoiceException("#createInvoice SOAPFault with status %d: %s"
+                        .formatted(sf.getStatusCode(), sf.getDetail().getTextContent()), e);
+            }
+            throw new InvoiceException("#createInvoice SOAP request failed", e);
+        } catch (final Exception e) {
+            throw new InvoiceException("#createInvoice SOAP request failed", e);
         }
     }
 

@@ -67,11 +67,12 @@ public class SapAdapter implements InvoiceServiceOutPort {
             log.info("Created invoice with registration id {} (description: {}, type: {})", registrationId, description, type);
         } catch (final WebServiceException e) {
             if (e.getCause() instanceof SoapFault sf) {
-                throw new InvoiceException("Create invoice: SOAPFault: %s".formatted(sf.getDetail().getTextContent()), e);
+                throw new InvoiceException("#createInvoice SOAPFault with status %d: %s"
+                        .formatted(sf.getStatusCode(), sf.getDetail().getTextContent()), e);
             }
-            throw new InvoiceException("Create invoice: SOAP request failed", e);
+            throw new InvoiceException("#createInvoice SOAP request failed", e);
         } catch (final Exception e) {
-            throw new InvoiceException("Create invoice: SOAP request failed", e);
+            throw new InvoiceException("#createInvoice SOAP request failed", e);
         }
     }
 

@@ -12,7 +12,6 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Configuration for creating SOAP client.
- * Includes custom response handler.
  */
 @Configuration
 @RequiredArgsConstructor

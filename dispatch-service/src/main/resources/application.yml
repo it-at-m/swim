@@ -25,6 +25,7 @@ spring:
             ack-mode: record
         binder:
           auto-create-topics: false
+          enable-observation: true
           consumerProperties:
             max:
               poll:

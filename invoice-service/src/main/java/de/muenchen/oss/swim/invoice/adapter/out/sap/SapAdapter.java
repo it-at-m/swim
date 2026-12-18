@@ -32,10 +32,29 @@ public class SapAdapter implements InvoiceServiceOutPort {
     private final SIInvoiceDocumentSYOB invoiceClient;
 
     @Override
-    @SuppressWarnings("PMD.ReplaceJavaUtilCalendar")
     public void createInvoice(final String filename, final InputStream inputStream) {
         // parse filename
         final ParsedFilename parsedFilename = parseFilename(filename);
+        final InvoiceDocumentRequest request = this.createRequest(filename, inputStream, parsedFilename);
+        // make request
+        try {
+            final InvoiceDocumentResponse response = invoiceClient.siInvoiceDocumentSYOB(request);
+            final ResponseInformation responseInformation = response.getInformation();
+            String description = null;
+            String type = null;
+            if (responseInformation != null) {
+                description = responseInformation.getDescription();
+                type = responseInformation.getType();
+            }
+            final String registrationId = response.getRegistrationID();
+            log.info("Created invoice with registration id {} (description: {}, type: {})", registrationId, description, type);
+        } catch (final Exception e) {
+            throw this.toInvoiceException(e);
+        }
+    }
+
+    @SuppressWarnings("PMD.ReplaceJavaUtilCalendar")
+    private InvoiceDocumentRequest createRequest(final String filename, final InputStream inputStream, final ParsedFilename parsedFilename) {
         // build document header
         final DocumentHeader header = new DocumentHeader();
         header.setDocumentType(parsedFilename.getDocumentType().getSapValue());
@@ -53,27 +72,15 @@ public class SapAdapter implements InvoiceServiceOutPort {
         if (parsedFilename.getDocumentType() == ParsedFilename.DocumentType.RBU) {
             this.addAdditionalInformation(request, sapProperties.getInfoBarcodeKey(), parsedFilename.getBarcode());
         }
-        // make request
-        try {
-            final InvoiceDocumentResponse response = invoiceClient.siInvoiceDocumentSYOB(request);
-            final ResponseInformation responseInformation = response.getInformation();
-            String description = null;
-            String type = null;
-            if (responseInformation != null) {
-                description = responseInformation.getDescription();
-                type = responseInformation.getType();
-            }
-            final String registrationId = response.getRegistrationID();
-            log.info("Created invoice with registration id {} (description: {}, type: {})", registrationId, description, type);
-        } catch (final WebServiceException e) {
-            if (e.getCause() instanceof SoapFault sf) {
-                throw new InvoiceException("#createInvoice SOAPFault with status %d: %s"
-                        .formatted(sf.getStatusCode(), sf.getDetail().getTextContent()), e);
-            }
-            throw new InvoiceException("#createInvoice SOAP request failed", e);
-        } catch (final Exception e) {
-            throw new InvoiceException("#createInvoice SOAP request failed", e);
+        return request;
+    }
+
+    private InvoiceException toInvoiceException(final Exception exception) {
+        if (exception instanceof WebServiceException webServiceException && webServiceException.getCause() instanceof SoapFault soapFault) {
+            final String detail = soapFault.getDetail() != null ? soapFault.getDetail().getTextContent() : null;
+            return new InvoiceException("#createInvoice SOAPFault with status %d: %s".formatted(soapFault.getStatusCode(), detail), webServiceException);
         }
+        return new InvoiceException("#createInvoice SOAP request failed", exception);
     }
 
     /**
